@@ -1,0 +1,62 @@
+name: Test YouTube Me Flow launch
+on:
+  push:
+    branches: [youtube-me-flow]
+    paths: ['.github/workflows/test-youtube-me-flow.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Start an Android emulator
+        run: |
+          sudo chmod a+rw /dev/kvm
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null
+          "$sdkmanager" --install emulator platform-tools 'system-images;android-35;google_apis;x86_64'
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name youtube-me-test --package 'system-images;android-35;google_apis;x86_64'
+          "$ANDROID_HOME/emulator/emulator" -avd youtube-me-test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/ytme-emulator.log" 2>&1 &
+          adb="$ANDROID_HOME/platform-tools/adb"
+          timeout 180 "$adb" wait-for-device
+          for attempt in {1..60}; do
+            if [[ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+            sleep 2
+          done
+          test "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1
+          "$adb" shell wm size 1280x720
+          "$adb" shell wm density 160
+          "$adb" shell input keyevent KEYCODE_WAKEUP
+          "$adb" shell wm dismiss-keyguard
+      - name: Install the built APK and verify Android launch
+        run: |
+          url='https://github.com/sloom059-svg/images-repo/releases/download/youtube-me-flow-v1/YouTube-Me-Flow.apk'
+          for attempt in {1..55}; do
+            if curl --fail --silent --location --max-time 45 "$url" -o "$RUNNER_TEMP/YouTube-Me-Flow.apk"; then break; fi
+            sleep 15
+          done
+          test -s "$RUNNER_TEMP/YouTube-Me-Flow.apk"
+          adb="$ANDROID_HOME/platform-tools/adb"
+          package='org.smarttube.curated.flow.debug'
+          activity='io.github.aedev.flow.TvActivity'
+          "$adb" install "$RUNNER_TEMP/YouTube-Me-Flow.apk"
+          for category in LAUNCHER LEANBACK_LAUNCHER; do
+            resolved="$("$adb" shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c "android.intent.category.$category" -p "$package")"
+            grep -F "$activity" <<< "$resolved"
+          done
+          "$adb" shell am start -W -n "$package/$activity"
+          for attempt in {1..12}; do
+            "$adb" shell uiautomator dump /sdcard/ytme-home.xml || true
+            if "$adb" exec-out cat /sdcard/ytme-home.xml | grep -Fq 'البحث عن فيديو'; then
+              echo 'Both launchers resolve and the curated home rendered on Android.'
+              exit 0
+            fi
+            sleep 3
+          done
+          "$adb" shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' || true
+          "$adb" logcat -d -t 350 AndroidRuntime:E '*:S' || true
+          exit 1
