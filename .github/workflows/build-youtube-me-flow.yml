@@ -1,0 +1,76 @@
+name: Build YouTube Me Flow
+on:
+  push:
+    branches: [youtube-me-flow]
+    paths:
+      - 'flow-custom/**'
+      - '.github/workflows/build-youtube-me-flow.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: youtube-me-flow-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - name: Check out YouTube Me
+        uses: actions/checkout@v4
+      - name: Check out Flow 3.0.5
+        uses: actions/checkout@v4
+        with:
+          repository: Flow-Tube/Flow
+          ref: 429cc09ee09b414208dccc4dc6c97b0519354487
+          path: Flow
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Apply YouTube Me interface
+        run: python3 flow-custom/install.py Flow
+      - name: Package corresponding source
+        run: tar --exclude=Flow/.git -czf YouTube-Me-Flow-source.tar.gz Flow
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare Android SDK 37.1
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null
+          "$sdkmanager" --install "platforms;android-37.1" "build-tools;37.0.0"
+      - name: Build the universal FOSS APK
+        working-directory: Flow
+        run: |
+          mkdir -p ~/.gradle
+          cp .github/ci-gradle.properties ~/.gradle/gradle.properties
+          chmod +x gradlew
+          ./gradlew :app:assembleFossDebug --no-daemon --stacktrace
+      - name: Verify APK signature, launchers and native ABIs
+        run: |
+          mapfile -t apks < <(find Flow/app/build/outputs/apk/foss/debug -type f -name '*universal*.apk')
+          test "${#apks[@]}" -eq 1
+          cp "${apks[0]}" YouTube-Me-Flow.apk
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          "$tools/apksigner" verify YouTube-Me-Flow.apk
+          manifest="$("$tools/aapt" dump badging YouTube-Me-Flow.apk)"
+          grep -F "package: name='org.smarttube.curated.flow.debug' versionCode='20' versionName='3.0.5" <<< "$manifest"
+          grep -F "application-label:'YouTube Me Flow'" <<< "$manifest"
+          grep -F 'leanback-launchable-activity:' <<< "$manifest"
+          grep -F 'launchable-activity:' <<< "$manifest" | grep -F 'IconFlowRed'
+          native_code="$(grep '^native-code:' <<< "$manifest")"
+          grep -F "'armeabi-v7a'" <<< "$native_code"
+          grep -F "'arm64-v8a'" <<< "$native_code"
+          unzip -tq YouTube-Me-Flow.apk
+      - name: Publish YouTube Me Flow APK and source
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create youtube-me-flow-v1 YouTube-Me-Flow.apk YouTube-Me-Flow-source.tar.gz \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title 'YouTube Me Flow v1' \
+            --notes 'YouTube Me interface and selected channels with the internal Flow 3.0.5 player. Installs alongside YouTube Me and Flow. Corresponding source is provided under the license included in the source archive.'
