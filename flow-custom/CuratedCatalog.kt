@@ -39,10 +39,15 @@ private const val CONFIG_URL = "https://raw.githubusercontent.com/sloom059-svg/i
 private const val VIDEOS_PER_CHANNEL = 16
 
 @Serializable
-internal data class CuratedChannel(val channelId: String, val name: String)
+internal data class CuratedChannel(
+    val channelId: String,
+    val name: String,
+)
 
 @Serializable
-private data class ChannelConfig(val channels: List<CuratedChannel>)
+private data class ChannelConfig(
+    val channels: List<CuratedChannel>,
+)
 
 internal data class CuratedHome(
     val channels: List<CuratedChannel>,
@@ -84,9 +89,10 @@ internal class CuratedCatalog
             coroutineScope {
                 val channels = channels()
                 val byChannel =
-                    channels.map { channel ->
-                        async { requests.withPermit { loadChannel(channel) } }
-                    }.awaitAll()
+                    channels
+                        .map { channel ->
+                            async { requests.withPermit { loadChannel(channel) } }
+                        }.awaitAll()
                 val videos =
                     (0 until VIDEOS_PER_CHANNEL)
                         .flatMap { index -> byChannel.mapNotNull { it.getOrNull(index) } }
@@ -96,11 +102,24 @@ internal class CuratedCatalog
             }
 
         suspend fun search(query: String): List<Video> =
-            withTimeoutOrNull(20_000L) { YouTube.videoSearch(query).getOrThrow().resultVideos().validVideos().take(70) }
+            withTimeoutOrNull(20_000L) {
+                YouTube
+                    .videoSearch(query)
+                    .getOrThrow()
+                    .resultVideos()
+                    .validVideos()
+                    .take(70)
+            }
                 ?: throw IOException("Search timed out")
 
         suspend fun suggestions(query: String): List<String> =
-            withTimeoutOrNull(6_000L) { YouTube.videoSearchSuggestions(query).getOrDefault(emptyList()).map { it.text }.take(8) }.orEmpty()
+            withTimeoutOrNull(6_000L) {
+                YouTube
+                    .videoSearchSuggestions(query)
+                    .getOrDefault(emptyList())
+                    .map { it.text }
+                    .take(8)
+            }.orEmpty()
 
         suspend fun history(): List<Video> =
             ViewHistory.getInstance(context).getRecentVideoHistory(limit = 150, includeShorts = true).mapNotNull { entry ->
@@ -122,7 +141,12 @@ internal class CuratedCatalog
             try {
                 val downloaded =
                     withContext(PerformanceDispatcher.networkIO) {
-                        val request = Request.Builder().url(CONFIG_URL).cacheControl(CacheControl.FORCE_NETWORK).build()
+                        val request =
+                            Request
+                                .Builder()
+                                .url(CONFIG_URL)
+                                .cacheControl(CacheControl.FORCE_NETWORK)
+                                .build()
                         client.newCall(request).apply { timeout().timeout(10, TimeUnit.SECONDS) }.execute().use { response ->
                             if (!response.isSuccessful) throw IOException("Channel list HTTP ${response.code}")
                             response.body.string()
@@ -140,7 +164,9 @@ internal class CuratedCatalog
         }
 
         private fun parseChannels(body: String): List<CuratedChannel> =
-            catalogJson.decodeFromString<ChannelConfig>(body).channels
+            catalogJson
+                .decodeFromString<ChannelConfig>(body)
+                .channels
                 .filter { channelIdPattern.matches(it.channelId) }
                 .distinctBy(CuratedChannel::channelId)
                 .take(30)
@@ -148,10 +174,18 @@ internal class CuratedCatalog
         private suspend fun loadChannel(channel: CuratedChannel): List<Video> {
             val videos =
                 withTimeoutOrNull(10_000L) {
-                    YouTube.channelVideos(channel.channelId, channel.name, "").getOrNull()?.videos.orEmpty().validVideos()
+                    YouTube
+                        .channelVideos(channel.channelId, channel.name, "")
+                        .getOrNull()
+                        ?.videos
+                        .orEmpty()
+                        .validVideos()
                 }.orEmpty()
             if (videos.isNotEmpty()) {
-                return videos.take(VIDEOS_PER_CHANNEL).map { it.copy(channelId = channel.channelId, channelName = it.channelName.ifBlank { channel.name }) }
+                return videos
+                    .take(
+                        VIDEOS_PER_CHANNEL,
+                    ).map { it.copy(channelId = channel.channelId, channelName = it.channelName.ifBlank { channel.name }) }
             }
             val entries = withTimeoutOrNull(10_000L) { rss.fetch(channel.channelId).getOrNull()?.entries }.orEmpty()
             return entries

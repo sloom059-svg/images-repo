@@ -53,7 +53,11 @@ import org.json.JSONObject
 import javax.inject.Inject
 
 @HiltViewModel
-internal class CuratedFlowViewModel @Inject constructor(val catalog: CuratedCatalog) : ViewModel()
+internal class CuratedFlowViewModel
+    @Inject
+    constructor(
+        val catalog: CuratedCatalog,
+    ) : ViewModel()
 
 @Serializable
 private data class CatalogMessage(
@@ -150,10 +154,24 @@ internal fun CuratedFlowApp(
     }
 }
 
-private fun emptyVideo(id: String, short: Boolean = false) =
-    Video(id = id, title = "", channelName = "", channelId = "", thumbnailUrl = "", duration = 0, viewCount = 0, uploadDate = "", isShort = short)
+private fun emptyVideo(
+    id: String,
+    short: Boolean = false,
+) = Video(
+    id = id,
+    title = "",
+    channelName = "",
+    channelId = "",
+    thumbnailUrl = "",
+    duration = 0,
+    viewCount = 0,
+    uploadDate = "",
+    isShort = short,
+)
 
-private class CuratedWebView(context: Activity) : WebView(context) {
+private class CuratedWebView(
+    context: Activity,
+) : WebView(context) {
     var onVoice: () -> Unit = {}
 
     init {
@@ -169,14 +187,24 @@ private class CuratedWebView(context: Activity) : WebView(context) {
         settings.allowContentAccess = false
         webViewClient =
             object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
+                override fun shouldOverrideUrlLoading(
+                    view: WebView,
+                    request: WebResourceRequest,
+                ): Boolean = true
             }
         addJavascriptInterface(bridge, "NativeBridge")
-        val document = context.assets.open("curated_flow_home.html").bufferedReader().use { it.readText() }
+        val document =
+            context.assets
+                .open("curated_flow_home.html")
+                .bufferedReader()
+                .use { it.readText() }
         loadDataWithBaseURL("https://appassets.androidplatform.net/", document, "text/html", "UTF-8", null)
     }
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+    override fun onKeyDown(
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean {
         if (keyCode == KeyEvent.KEYCODE_SEARCH) {
             if (event.repeatCount == 0) onVoice()
             return true
@@ -202,16 +230,17 @@ private class CatalogBridge(
         scope.launch {
             searchJob?.cancel()
             if (homeJob?.isActive == true) return@launch
-            homeJob = launch {
-                try {
-                    val home = catalog.home()
-                    send(CatalogMessage("home", cards(home.videos), home.channels, home.errors))
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    send(CatalogMessage("home", errors = listOf("تعذر قراءة قائمة القنوات")))
+            homeJob =
+                launch {
+                    try {
+                        val home = catalog.home()
+                        send(CatalogMessage("home", cards(home.videos), home.channels, home.errors))
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        send(CatalogMessage("home", errors = listOf("تعذر قراءة قائمة القنوات")))
+                    }
                 }
-            }
         }
     }
 
@@ -222,15 +251,16 @@ private class CatalogBridge(
         scope.launch {
             searchJob?.cancel()
             suggestJob?.cancel()
-            searchJob = launch {
-                try {
-                    send(CatalogMessage("search", cards(catalog.search(text)), query = text))
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    send(CatalogMessage("search", query = text, error = "تعذر البحث في يوتيوب. حاول مرة ثانية."))
+            searchJob =
+                launch {
+                    try {
+                        send(CatalogMessage("search", cards(catalog.search(text)), query = text))
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        send(CatalogMessage("search", query = text, error = "تعذر البحث في يوتيوب. حاول مرة ثانية."))
+                    }
                 }
-            }
         }
     }
 
@@ -263,7 +293,12 @@ private class CatalogBridge(
     }
 
     @JavascriptInterface
-    fun play(id: String, title: String, channel: String, thumbnail: String) {
+    fun play(
+        id: String,
+        title: String,
+        channel: String,
+        thumbnail: String,
+    ) {
         if (!videoIdPattern.matches(id)) return
         scope.launch {
             if (web.visibility != View.VISIBLE) return@launch

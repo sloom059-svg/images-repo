@@ -59,12 +59,22 @@ jobs:
           manifest="$("$tools/aapt" dump badging YouTube-Me-Flow.apk)"
           grep -F "package: name='org.smarttube.curated.flow.debug' versionCode='20' versionName='3.0.5" <<< "$manifest"
           grep -F "application-label:'YouTube Me Flow'" <<< "$manifest"
-          grep -F 'leanback-launchable-activity:' <<< "$manifest"
-          grep -F 'launchable-activity:' <<< "$manifest" | grep -F 'IconFlowRed'
-          native_code="$(grep '^native-code:' <<< "$manifest")"
-          grep -F "'armeabi-v7a'" <<< "$native_code"
-          grep -F "'arm64-v8a'" <<< "$native_code"
+          grep -F "leanback-launchable-activity: name='io.github.aedev.flow.TvActivity'" <<< "$manifest"
+          "$tools/aapt" dump xmltree YouTube-Me-Flow.apk AndroidManifest.xml > apk-manifest.txt
+          awk '/E: activity / { tv = 0 } /A: android:name/ && /io.github.aedev.flow.TvActivity/ { tv = 1 } tv && /android.intent.category.LAUNCHER/ { found = 1 } END { exit !found }' apk-manifest.txt
+          files="$(unzip -Z1 YouTube-Me-Flow.apk)"
+          grep -m 1 '^lib/armeabi-v7a/' <<< "$files"
+          grep -m 1 '^lib/arm64-v8a/' <<< "$files"
           unzip -tq YouTube-Me-Flow.apk
+      - name: Keep the assembled APK if verification needs investigation
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: youtube-me-flow-build-diagnostics
+          path: |
+            YouTube-Me-Flow.apk
+            apk-manifest.txt
+          if-no-files-found: ignore
       - name: Publish YouTube Me Flow APK and source
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

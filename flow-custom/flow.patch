@@ -12,7 +12,7 @@ index ff9e921..0c554f2 100644
          targetSdk = 36
          versionCode = 20
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
-index ad288fb..96cf63a 100644
+index ad288fb..89ecbd8 100644
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
 @@ -83,10 +83,10 @@
@@ -38,17 +38,43 @@ index ad288fb..96cf63a 100644
              android:exported="true"
              android:launchMode="singleTop"
              android:screenOrientation="landscape"
-@@ -443,8 +443,8 @@
+@@ -128,6 +128,10 @@
+                 <action android:name="android.intent.action.MAIN" />
+                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+             </intent-filter>
++            <intent-filter>
++                <action android:name="android.intent.action.MAIN" />
++                <category android:name="android.intent.category.LAUNCHER" />
++            </intent-filter>
+         </activity>
+ 
+         <!-- singleTask: a share or link from another app must reach this instance through
+@@ -135,6 +139,7 @@
+         <activity
+             android:name=".MainActivity"
+             android:exported="true"
++            android:screenOrientation="sensorLandscape"
+             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode"
+             android:launchMode="singleTask"
+             android:resizeableActivity="true"
+@@ -443,14 +448,9 @@
              android:name=".IconFlowRed"
              android:enabled="true"
              android:exported="true"
 -            android:icon="@mipmap/ic_launcher"
 -            android:roundIcon="@mipmap/ic_launcher_round"
+-            android:targetActivity=".MainActivity">
+-            <intent-filter>
+-                <action android:name="android.intent.action.MAIN" />
+-                <category android:name="android.intent.category.LAUNCHER" />
+-            </intent-filter>
+-        </activity-alias>
 +            android:icon="@drawable/ytme_icon"
 +            android:roundIcon="@drawable/ytme_icon"
-             android:targetActivity=".MainActivity">
-             <intent-filter>
-                 <action android:name="android.intent.action.MAIN" />
++            android:targetActivity=".MainActivity" />
+ 
+         <!-- Flow Light -->
+         <activity-alias
 diff --git a/app/src/main/java/io/github/aedev/flow/MainActivity.kt b/app/src/main/java/io/github/aedev/flow/MainActivity.kt
 index 446465a..9ce1718 100644
 --- a/app/src/main/java/io/github/aedev/flow/MainActivity.kt
@@ -75,6 +101,116 @@ index c66794e..84494f3 100644
              }
  
      suspend fun setAutoplayEnabled(enabled: Boolean) {
+diff --git a/app/src/main/java/io/github/aedev/flow/ui/components/shared/MediaPlaybackControls.kt b/app/src/main/java/io/github/aedev/flow/ui/components/shared/MediaPlaybackControls.kt
+index 11a0572..695d437 100644
+--- a/app/src/main/java/io/github/aedev/flow/ui/components/shared/MediaPlaybackControls.kt
++++ b/app/src/main/java/io/github/aedev/flow/ui/components/shared/MediaPlaybackControls.kt
+@@ -122,6 +122,7 @@ fun MediaPlaybackControls(
+     onPreviewDirectionChange: (SkipDirection?) -> Unit = {},
+     playPauseFocusRequester: FocusRequester? = null,
+     split: Boolean = false,
++    showTrackNavigation: Boolean = true,
+ ) {
+     var isPressed by remember { mutableStateOf(false) }
+     var isPreviousPressed by remember { mutableStateOf(false) }
+@@ -236,26 +237,28 @@ fun MediaPlaybackControls(
+         horizontalArrangement = Arrangement.spacedBy(if (split) SplitSpacing else PillSpacing),
+         verticalAlignment = Alignment.CenterVertically,
+     ) {
+-        ElasticControlButton(
+-            weight = previousWeight,
+-            icon = Icons.Rounded.SkipPrevious,
+-            contentDescription = stringResource(R.string.previous),
+-            onClick = {
+-                lastClicked = PlaybackButtonType.PREVIOUS
+-                clickTrigger++
+-                scope.launch {
+-                    delay(180L)
+-                    onPreviousClick()
+-                }
+-            },
+-            onPressedChange = { isPreviousPressed = it },
+-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+-            iconSize = 30.dp,
+-            shape = if (split) splitSideShape(leading = true, pressedFraction = previousInner) else PillShape,
+-            onLongPressStart = { onPreviewDirectionChange(SkipDirection.PREVIOUS) },
+-            onLongPressEnd = { onPreviewDirectionChange(null) },
+-        )
++        if (showTrackNavigation) {
++            ElasticControlButton(
++                weight = previousWeight,
++                icon = Icons.Rounded.SkipPrevious,
++                contentDescription = stringResource(R.string.previous),
++                onClick = {
++                    lastClicked = PlaybackButtonType.PREVIOUS
++                    clickTrigger++
++                    scope.launch {
++                        delay(180L)
++                        onPreviousClick()
++                    }
++                },
++                onPressedChange = { isPreviousPressed = it },
++                containerColor = MaterialTheme.colorScheme.secondaryContainer,
++                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
++                iconSize = 30.dp,
++                shape = if (split) splitSideShape(leading = true, pressedFraction = previousInner) else PillShape,
++                onLongPressStart = { onPreviewDirectionChange(SkipDirection.PREVIOUS) },
++                onLongPressEnd = { onPreviewDirectionChange(null) },
++            )
++        }
+ 
+         ElasticControlButton(
+             weight = playPauseWeight,
+@@ -277,26 +280,28 @@ fun MediaPlaybackControls(
+             modifier = Modifier.focusRequester(playPauseFocus),
+         )
+ 
+-        ElasticControlButton(
+-            weight = nextWeight,
+-            icon = Icons.Rounded.SkipNext,
+-            contentDescription = stringResource(R.string.next),
+-            onClick = {
+-                lastClicked = PlaybackButtonType.NEXT
+-                clickTrigger++
+-                scope.launch {
+-                    delay(180L)
+-                    onNextClick()
+-                }
+-            },
+-            onPressedChange = { isNextPressed = it },
+-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+-            iconSize = 30.dp,
+-            shape = if (split) splitSideShape(leading = false, pressedFraction = nextInner) else PillShape,
+-            onLongPressStart = { onPreviewDirectionChange(SkipDirection.NEXT) },
+-            onLongPressEnd = { onPreviewDirectionChange(null) },
+-        )
++        if (showTrackNavigation) {
++            ElasticControlButton(
++                weight = nextWeight,
++                icon = Icons.Rounded.SkipNext,
++                contentDescription = stringResource(R.string.next),
++                onClick = {
++                    lastClicked = PlaybackButtonType.NEXT
++                    clickTrigger++
++                    scope.launch {
++                        delay(180L)
++                        onNextClick()
++                    }
++                },
++                onPressedChange = { isNextPressed = it },
++                containerColor = MaterialTheme.colorScheme.secondaryContainer,
++                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
++                iconSize = 30.dp,
++                shape = if (split) splitSideShape(leading = false, pressedFraction = nextInner) else PillShape,
++                onLongPressStart = { onPreviewDirectionChange(SkipDirection.NEXT) },
++                onLongPressEnd = { onPreviewDirectionChange(null) },
++            )
++        }
+     }
+ }
+ 
 diff --git a/app/src/main/java/io/github/aedev/flow/ui/startup/FlowRoot.kt b/app/src/main/java/io/github/aedev/flow/ui/startup/FlowRoot.kt
 index 8e82368..d98dca8 100644
 --- a/app/src/main/java/io/github/aedev/flow/ui/startup/FlowRoot.kt
@@ -225,7 +361,7 @@ index 8e82368..d98dca8 100644
 -    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) Box(Modifier.size(1.dp).focusTarget())
 -}
 diff --git a/app/src/main/java/io/github/aedev/flow/ui/tv/player/TvPlayerControls.kt b/app/src/main/java/io/github/aedev/flow/ui/tv/player/TvPlayerControls.kt
-index 87ab774..976870b 100644
+index 87ab774..5d50a7c 100644
 --- a/app/src/main/java/io/github/aedev/flow/ui/tv/player/TvPlayerControls.kt
 +++ b/app/src/main/java/io/github/aedev/flow/ui/tv/player/TvPlayerControls.kt
 @@ -124,6 +124,7 @@ internal fun BoxScope.TvPlayerControls(
@@ -236,7 +372,17 @@ index 87ab774..976870b 100644
      upNext: @Composable () -> Unit,
      onChannelClick: () -> Unit,
  ) {
-@@ -241,7 +242,7 @@ internal fun BoxScope.TvPlayerControls(
+@@ -228,7 +229,8 @@ internal fun BoxScope.TvPlayerControls(
+                             onPlayPauseToggle = playActions.onPlayPause,
+                             onNextClick = playActions.onNext,
+                             playPauseFocusRequester = playPauseFocusRequester,
+-                            modifier = Modifier.width(TransportWidth),
++                            modifier = Modifier.width(if (showUpNext) TransportWidth else 72.dp),
++                            showTrackNavigation = showUpNext,
+                         )
+                         Spacer(Modifier.weight(1f))
+                         TvPlayerUtilities(
+@@ -241,7 +243,7 @@ internal fun BoxScope.TvPlayerControls(
                      // The row opens on Down from the controls, so it is composed only once someone asks for it.
                      if (upNextShown) {
                          upNext()
@@ -246,7 +392,7 @@ index 87ab774..976870b 100644
                              text = stringResource(R.string.up_next),
                              style = MaterialTheme.typography.labelLarge,
 diff --git a/app/src/main/java/io/github/aedev/flow/ui/tv/player/TvPlayerScreen.kt b/app/src/main/java/io/github/aedev/flow/ui/tv/player/TvPlayerScreen.kt
-index c90e086..ce4b25e 100644
+index c90e086..a2f9891 100644
 --- a/app/src/main/java/io/github/aedev/flow/ui/tv/player/TvPlayerScreen.kt
 +++ b/app/src/main/java/io/github/aedev/flow/ui/tv/player/TvPlayerScreen.kt
 @@ -4,9 +4,16 @@ import android.os.SystemClock
@@ -355,7 +501,7 @@ index c90e086..ce4b25e 100644
                  onClose()
              }
          }
-@@ -299,6 +318,16 @@ fun TvPlayerScreen(
+@@ -299,6 +318,19 @@ fun TvPlayerScreen(
              modifier = Modifier.fillMaxSize(),
              ambientMode = prefs.ambientModeEnabled,
          )
@@ -363,8 +509,11 @@ index c90e086..ce4b25e 100644
 +            Box(
 +                Modifier.fillMaxSize().pointerInput(Unit) {
 +                    detectTapGestures {
-+                        if (overlayController.state.value.mode == TvOverlayMode.TRANSPORT) overlayController.hide()
-+                        else revealTransport(TvPlayerFocusTarget.PLAY_PAUSE)
++                        if (overlayController.state.value.mode == TvOverlayMode.TRANSPORT) {
++                            overlayController.hide()
++                        } else {
++                            revealTransport(TvPlayerFocusTarget.PLAY_PAUSE)
++                        }
 +                    }
 +                },
 +            )
@@ -372,7 +521,7 @@ index c90e086..ce4b25e 100644
          Media3SubtitleOverlay(
              enabled = playerState.selectedSubtitleUrl != null,
              isAutoGenerated =
-@@ -344,6 +373,7 @@ fun TvPlayerScreen(
+@@ -344,6 +376,7 @@ fun TvPlayerScreen(
              playPauseFocusRequester = playPauseFocusRequester,
              onSeekBarFocusChanged = { seekBarFocused = it },
              upNextShown = upNextShown,
@@ -380,7 +529,7 @@ index c90e086..ce4b25e 100644
              upNext = {
                  TvUpNextRail(
                      queue = queueVideos,
-@@ -356,6 +386,15 @@ fun TvPlayerScreen(
+@@ -356,6 +389,15 @@ fun TvPlayerScreen(
              onChannelClick = { onOpenChannel(video.channelId) },
          )
  
@@ -396,7 +545,7 @@ index c90e086..ce4b25e 100644
          SponsorBlockSkipButton(
              sponsorSegments = sponsorSegments,
              currentPositionMs = (screenState.currentPosition / 1_000L) * 1_000L,
-@@ -386,10 +425,17 @@ fun TvPlayerScreen(
+@@ -386,10 +428,17 @@ fun TvPlayerScreen(
              AutoplayCountdownOverlay()
          }
  
