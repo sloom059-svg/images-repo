@@ -70,13 +70,32 @@ jobs:
           done
           "$adb" shell am start -W -n "$package/$activity"
           for attempt in {1..12}; do
+            pid="$("$adb" shell pidof -s "$package" | tr -d '\r')"
+            if [[ -n "$pid" ]]; then
+              "$adb" forward tcp:9222 "localabstract:webview_devtools_remote_$pid" > /dev/null
+              if curl -fsS --max-time 2 http://127.0.0.1:9222/json 2>/dev/null | jq -e 'any(.[]; .title == "YouTube Me Flow")'; then
+                echo 'Both launchers resolve and the curated page is loaded in the Android WebView.'
+                exit 0
+              fi
+            fi
             "$adb" shell uiautomator dump /sdcard/ytme-home.xml || true
-            if "$adb" exec-out cat /sdcard/ytme-home.xml | grep -Fq 'البحث عن فيديو'; then
+            "$adb" exec-out cat /sdcard/ytme-home.xml > home.xml || true
+            if grep -Eq "البحث عن فيديو|ابحث عن فيديوهات" home.xml; then
               echo 'Both launchers resolve and the curated home rendered on Android.'
               exit 0
             fi
             sleep 3
           done
+          "$adb" exec-out screencap -p > home.png
           "$adb" shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' || true
-          "$adb" logcat -d -t 350 AndroidRuntime:E '*:S' || true
+          "$adb" logcat -d -t 1500 | grep -Ei 'AndroidRuntime|chromium|FlowCrash|appassets' | tail -100 || true
           exit 1
+      - name: Keep Android launch diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: youtube-me-flow-launch-diagnostics
+          path: |
+            home.xml
+            home.png
+          if-no-files-found: ignore
