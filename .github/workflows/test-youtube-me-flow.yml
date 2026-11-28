@@ -20,9 +20,24 @@ jobs:
           yes | "$sdkmanager" --licenses > /dev/null
           "$sdkmanager" --install emulator platform-tools 'system-images;android-35;google_apis;x86_64'
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name youtube-me-test --package 'system-images;android-35;google_apis;x86_64'
-          "$ANDROID_HOME/emulator/emulator" -avd youtube-me-test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/ytme-emulator.log" 2>&1 &
+          emulator="$ANDROID_HOME/emulator/emulator"
+          "$emulator" -accel-check
+          "$emulator" -avd youtube-me-test -port 5554 -no-window -noaudio -no-snapshot -no-boot-anim -gpu swiftshader -feature -Vulkan > "$RUNNER_TEMP/ytme-emulator.log" 2>&1 &
+          emulator_pid=$!
           adb="$ANDROID_HOME/platform-tools/adb"
-          timeout 180 "$adb" wait-for-device
+          "$adb" start-server
+          for attempt in {1..120}; do
+            if ! kill -0 "$emulator_pid"; then
+              cat "$RUNNER_TEMP/ytme-emulator.log"
+              exit 1
+            fi
+            if "$adb" devices | grep -Eq '^emulator-5554[[:blank:]]+device'; then break; fi
+            sleep 2
+          done
+          if ! "$adb" devices | grep -Eq '^emulator-5554[[:blank:]]+device'; then
+            cat "$RUNNER_TEMP/ytme-emulator.log"
+            exit 1
+          fi
           for attempt in {1..60}; do
             if [[ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
             sleep 2
@@ -31,7 +46,7 @@ jobs:
           "$adb" shell wm size 1280x720
           "$adb" shell wm density 160
           "$adb" shell input keyevent KEYCODE_WAKEUP
-          "$adb" shell wm dismiss-keyguard
+          "$adb" shell wm dismiss-keyguard || true
       - name: Install the built APK and verify Android launch
         run: |
           url='https://github.com/sloom059-svg/images-repo/releases/download/youtube-me-flow-v1/YouTube-Me-Flow.apk'
