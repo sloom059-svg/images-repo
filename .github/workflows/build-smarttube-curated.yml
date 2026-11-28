@@ -20,7 +20,7 @@ jobs:
         run: |
           git clone --filter=blob:none --recursive https://github.com/yuliskov/SmartTube.git SmartTube
           cd SmartTube
-          git checkout 481059fe18f4504e7b8314a682406bf64f1665c0
+          git checkout 41fbc7c60ee28e6f13cee74ff630dac6df2724bf # SmartTube 32.80 Stable
           git submodule update --init --recursive
       - name: Patch home recommendations
         run: python3 smarttube-custom/patch_smarttube.py
@@ -28,11 +28,11 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '11'
+          java-version: '17'
       - name: Prepare Android SDK
         run: |
           yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-33" "build-tools;33.0.2" || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
       - name: Build original SmartTube APK with curated Home
         working-directory: SmartTube
         run: |
@@ -42,15 +42,21 @@ jobs:
         run: |
           src="$(find SmartTube/smarttubetv/build/outputs/apk -type f -name '*_universal.apk' | head -n 1)"
           test -n "$src"
-          cp "$src" YouTube-Me-v14.apk
-          test -s YouTube-Me-v14.apk
-          python3 -c 'import zipfile; m=zipfile.ZipFile("YouTube-Me-v14.apk").read("AndroidManifest.xml"); assert "org.smarttube.curated".encode("utf-16le") in m, "wrong app package"'
+          cp "$src" YouTube-Me-v15.apk
+          build_tools="$ANDROID_HOME/build-tools/34.0.0"
+          manifest="$("$build_tools/aapt" dump badging YouTube-Me-v15.apk)"
+          grep -F "package: name='org.smarttube.curated.preview' versionCode='2470' versionName='32.80'" <<< "$manifest"
+          native_code="$(grep '^native-code:' <<< "$manifest")"
+          grep -F "'arm64-v8a'" <<< "$native_code"
+          grep -F "'armeabi-v7a'" <<< "$native_code"
+          "$build_tools/apksigner" verify YouTube-Me-v15.apk
       - name: Publish one direct APK download (no ZIP)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create youtube-me-v14 YouTube-Me-v14.apk \
+          gh release create youtube-me-v15 YouTube-Me-v15.apk \
             -R sloom059-svg/images-repo \
             --target "${GITHUB_SHA}" \
-            --title "YouTube Me v14 — Premium Vortex-style curated TV UI" \
-            --notes "YouTube Me app with YouTube-style icon and Android TV banner, native SmartTube search suggestions, right sidebar, native player with back arrow and no below-video suggestions. One universal APK. Player arrow appears only with playback controls; remote back returns to YouTube Me; icon/banner corrected."
+            --prerelease \
+            --title "YouTube Me v15 — SmartTube 32.80 playback preview" \
+            --notes "Updates YouTube Me to SmartTube 32.80 Stable. This universal APK installs alongside v14. Each installation has its own local watch history."

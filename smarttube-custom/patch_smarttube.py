@@ -201,14 +201,13 @@ fragment_path.write_text(fragment, encoding="utf-8")
 
 # Preserve the stock SmartTube player lifecycle and parent-view restoration.
 
-# Give the customized app a different package and visible label so it cannot
-# be confused with (or replace) the official SmartTube installation.
+# Use a separate package for this build so v14 and its history stay installed.
 gradle_path = Path("SmartTube/smarttubetv/build.gradle")
 gradle = gradle_path.read_text(encoding="utf-8")
 flavor_needle = 'ststable {\n            applicationId "org.smarttube.stable"'
 assert gradle.count(flavor_needle) == 1, "Stable flavor changed upstream"
 gradle = gradle.replace(flavor_needle,
-                        'ststable {\n            applicationId "org.smarttube.curated"')
+                        'ststable {\n            applicationId "org.smarttube.curated.preview"')
 # The original Google Services JSON only has the official package IDs. Do not
 # reuse official Firebase credentials for the customized package.
 firebase_needle = 'if (new File("${projectDir}/google-services.json").exists() &&'
@@ -221,7 +220,7 @@ manifest_path = Path("SmartTube/smarttubetv/src/main/AndroidManifest.xml")
 manifest = manifest_path.read_text(encoding="utf-8")
 label_needle = 'android:label="@string/app_name"'
 assert manifest.count(label_needle) == 2, "Manifest launcher labels changed upstream"
-manifest = manifest.replace(label_needle, 'android:label="YouTube Me"')
+manifest = manifest.replace(label_needle, 'android:label="YouTube Me v15"')
 merge_needle = 'tools:replace="android:theme,android:allowBackup"'
 assert manifest.count(merge_needle) == 1, "Main manifest merge config changed"
 manifest = manifest.replace(merge_needle,
