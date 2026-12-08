@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "title": "قنواتي",
   "showThumbnails": true,
   "channels": [
@@ -34,6 +34,10 @@
     {
       "name": "سيرة الأشياء",
       "channelId": "UCWi7Z7f0khmUwyeVuwD3-pw"
+    },
+    {
+      "name": "Wanees - كرتون إسلامي",
+      "channelId": "UCbId7e_Z7C63T8xmeeoyyGg"
     }
   ]
 }
