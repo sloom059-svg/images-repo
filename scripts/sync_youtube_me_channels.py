@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Append approved YouTube Me channels from Nibras' bot inbox, preserving the live config."""
+"""Apply approved additions and explicit removals, preserving unrelated live channels."""
 import json
 import re
 import urllib.request
@@ -16,6 +16,13 @@ if not isinstance(source, dict) or not isinstance(source.get("channels"), list):
 if not isinstance(live.get("channels"), list):
     raise ValueError("Refusing to overwrite malformed live file")
 
+removed_ids = source.get("removedChannelIds", [])
+if not isinstance(removed_ids, list) or any(not isinstance(cid, str) or not re.fullmatch(r"UC[A-Za-z0-9_-]{22}", cid) for cid in removed_ids):
+    raise ValueError("Refusing to sync malformed removal list")
+removed_ids = set(removed_ids)
+old_count = len(live["channels"])
+live["channels"] = [c for c in live["channels"] if not isinstance(c, dict) or c.get("channelId") not in removed_ids]
+removed = old_count - len(live["channels"])
 known = {c.get("channelId") for c in live["channels"] if isinstance(c, dict)}
 added = []
 for entry in source["channels"]:
@@ -25,15 +32,15 @@ for entry in source["channels"]:
     channel_name = str(entry.get("name", "")).strip()
     if not re.fullmatch(r"UC[A-Za-z0-9_-]{22}", channel_id):
         continue
-    if not channel_name or len(channel_name) > 100 or channel_id in known:
+    if not channel_name or len(channel_name) > 100 or channel_id in known or channel_id in removed_ids:
         continue
     live["channels"].append({"name": channel_name, "channelId": channel_id})
     known.add(channel_id)
     added.append(channel_name)
 
-if added:
+if added or removed:
     live["version"] = int(live.get("version", 0)) + 1
     TARGET.write_text(json.dumps(live, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"Added {len(added)} channel(s): " + ", ".join(added))
+    print(f"Added {len(added)} channel(s), removed {removed} channel(s)")
 else:
-    print("No new channels; live config unchanged")
+    print("No channel changes; live config unchanged")
