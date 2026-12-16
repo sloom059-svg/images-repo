@@ -1,12 +1,8 @@
 {
-  "version": 6,
+  "version": 7,
   "title": "قنواتي",
   "showThumbnails": true,
   "channels": [
-    {
-      "name": "أصحاب مازن",
-      "channelId": "UCayyBWtI1PxJCtieqKUQZnA"
-    },
     {
       "name": "beIN SPORTS - ملخصات ومحتوى رياضي",
       "channelId": "UCJUCcJUeh0Cz2xyKwkw5Q1w"
